@@ -35,7 +35,12 @@ def sync_data():
         res = requests.get(url, auth=(API_KEY, ''))
         if res.status_code == 200:
             for r in res.json().get('results', []):
-                low, high = float(r.get('low_price', 0)), float(r.get('high_price', 0))
+                raw_low = r.get('low_price')
+                raw_high = r.get('high_price')
+
+# This says: "If raw_low exists and isn't None, convert to float. Otherwise, use 0.0"
+                low = float(raw_low) if raw_low is not None else 0.0
+                high = float(raw_high) if raw_high is not None else 0.0
                 all_rows.append({
                     "date": r.get('report_date'), "market": name, "item": r.get('commodity'),
                     "variety": r.get('variety'), "unit": r.get('container'),
@@ -146,4 +151,5 @@ def send_email_report(receiver_email, file_path):
     
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
         server.login(sender, password)
+
         server.sendmail(sender, receiver_email, msg.as_string())
