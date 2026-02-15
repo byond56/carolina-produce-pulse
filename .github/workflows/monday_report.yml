@@ -1,0 +1,24 @@
+name: Weekly Produce Report
+on:
+  schedule:
+    - cron: '0 13 * * 1' # Runs every Monday at 9:00 AM EST (13:00 UTC)
+  workflow_dispatch: # Allows you to run it manually for testing
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+      - name: Set up Python
+        uses: actions/setup-python@v2
+        with:
+          python-version: '3.9'
+      - name: Run Report Script
+        env:
+          USDA_API_KEY: ${{ secrets.USDA_API_KEY }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        run: |
+          pip install pandas fpdf2 requests
+          python send_weekly_summary.py
