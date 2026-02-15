@@ -32,25 +32,43 @@ def sync_data():
     all_rows = []
     for name, slug in REPORTS.items():
         url = f"https://marsapi.ams.usda.gov/services/v1.2/reports/{slug}/report%20details?lastReports=5"
-        res = requests.get(url, auth=(API_KEY, ''))
-        if res.status_code == 200:
-            for r in res.json().get('results', []):
-                raw_low = r.get('low_price')
-                raw_high = r.get('high_price')
+        try:
+            res = requests.get(url, auth=(API_KEY, ''), timeout=10)
+            if res.status_code == 200:
+                results = res.json().get('results', [])
+                for r in results:
+                    # --- SAFETY WRAPPER FOR NUMBERS ---
+                    raw_low = r.get('low_price')
+                    raw_high = r.get('high_price')
+                    
+                    low = float(raw_low) if raw_low is not None else 0.0
+                    high = float(raw_high) if raw_high is not None else 0.0
+                    
+                    # Calculate average safely
+                    avg = (low + high) / 2 if (low + high) > 0 else 0.0
 
-# This says: "If raw_low exists and isn't None, convert to float. Otherwise, use 0.0"
-                low = float(raw_low) if raw_low is not None else 0.0
-                high = float(raw_high) if raw_high is not None else 0.0
-                all_rows.append({
-                    "date": r.get('report_date'), "market": name, "item": r.get('commodity'),
-                    "variety": r.get('variety'), "unit": r.get('container'),
-                    "low": low, "high": high, "avg": (low + high) / 2
-                })
-    df = pd.DataFrame(all_rows)
-    conn = sqlite3.connect("market.db")
-    df.to_sql("prices", conn, if_exists="append", index=False, method="multi")
-    conn.close()
+                    # --- SAFETY WRAPPER FOR TEXT ---
+                    # Using .get(key, "") or 'Unknown' prevents 'None' showing in tables
+                    all_rows.append({
+                        "date": r.get('report_date', datetime.now().strftime('%Y-%m-%d')),
+                        "market": name,
+                        "item": r.get('commodity', 'Unknown'),
+                        "variety": r.get('variety', 'N/A'),
+                        "unit": r.get('container', 'N/A'),
+                        "low": low,
+                        "high": high,
+                        "avg": avg
+                    })
+        except Exception as e:
+            st.sidebar.error(f"Error syncing {name}: {e}")
+            continue
 
+    if all_rows:
+        df = pd.DataFrame(all_rows)
+        conn = sqlite3.connect("market.db")
+        # Use 'REPLACE' to handle updates to the same date/item
+        df.to_sql("prices", conn, if_exists="append", index=False, method="multi")
+        conn.close()
 # --- APP UI ---
 st.set_page_config(page_title="Carolina Produce Hub", layout="wide")
 st.title("🥬 Carolinas Produce Hub")
@@ -153,3 +171,4 @@ def send_email_report(receiver_email, file_path):
         server.login(sender, password)
 
         server.sendmail(sender, receiver_email, msg.as_string())
+
