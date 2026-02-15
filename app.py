@@ -54,7 +54,7 @@ def sync_data():
                         "market": name,
                         "item": r.get('commodity', 'Unknown'),
                         "variety": r.get('variety', 'N/A'),
-                        "unit": r.get('container', 'N/A'),
+                        "unit": r.get('container') or r.get('unit_desc') or 'N/A',
                         "low": low,
                         "high": high,
                         "avg": avg
@@ -171,4 +171,5 @@ def send_email_report(receiver_email, file_path):
         server.login(sender, password)
 
         server.sendmail(sender, receiver_email, msg.as_string())
+
 
